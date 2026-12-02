@@ -54,7 +54,7 @@ public sealed class Config
     public static readonly string[] KnownKeys =
     [
         "login_hint", "log_file", "state_file", "documents", "keep_days", "people_first", "document_reader", "digest", "review",
-        "long_service", "claim_type",
+        "long_service", "claim_type", WinBackground.Settling.SettingName,
     ];
 
     /// <summary>Used when the settings name no [[claim_type]]: first match wins.</summary>
@@ -120,6 +120,7 @@ public sealed class Config
             if (text.StartsWith('﻿'))
                 text = text[1..];
             var read = BaseSettings.Read(text, full, env, KnownKeys);
+            WinBackground.Settling.Configure(read.Raw, full);   // settle_minutes (0.3.0): the window after a wake or logon
             return Parse(read.Raw, full, read.Env);
         }
         catch (TomlException error)

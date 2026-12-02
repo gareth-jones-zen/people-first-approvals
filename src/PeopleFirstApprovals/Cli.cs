@@ -18,6 +18,8 @@ public sealed class CliHost
         new PeopleFirstApi(Session.OpenAsync(config.PeopleFirst, new SessionOptions { Log = log, LockWaitSeconds = 300 }).GetAwaiter().GetResult());
     public Action<Config> SignIn { get; init; } = config => SignInWindow.RunAsync(config.PeopleFirst).GetAwaiter().GetResult();
     public bool Lock { get; init; } = true;
+    /// <summary>Wakes and the logon for the digest's settling (0.3.0); <see cref="Runner.SettleSource"/>, else the machine's, when null.</summary>
+    public Settling? Settling { get; init; }
 }
 
 /// <summary>people-first-approvals: checks what People First asks you to approve (claims), raises each with a
@@ -143,7 +145,7 @@ public static class Cli
         }
         catch (Exception error)
         {
-            host.Err.WriteLine($"{error.GetType().Name}: {error.Message}");
+            host.Err.WriteLine(FailureText.Line(error));   // an access denied that names no file says where it came from
             return 1;
         }
     }

@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using PeopleFirstClient;
 using ReviewQueue;
+using WinBackground;
 
 namespace PeopleFirstApprovals;
 
@@ -32,7 +33,7 @@ public static class State
         Directory.CreateDirectory(Path.GetDirectoryName(config.StateFile)!);
         var temp = config.StateFile + ".tmp";
         File.WriteAllText(temp, state.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), new System.Text.UTF8Encoding(false));
-        File.Move(temp, config.StateFile, overwrite: true);
+        AtomicFile.Replace(temp, config.StateFile, "people-first-approvals' state");   // retried while another program has it open, then named
     }
 
     public static JsonObject Claims(JsonObject state) => state["claims"] as JsonObject ?? (JsonObject)(state["claims"] = new JsonObject());
@@ -56,6 +57,10 @@ public static class State
 public static partial class Runner
 {
     public const int TryAgain = 75;
+
+    /// <summary>Where the digest learns of the last wake or logon when the host gives none: the machine's when null.
+    /// Tests set their own, so nothing depends on when the test machine woke.</summary>
+    public static Settling? SettleSource { get; set; }
     public const string ItemType = "claim";
     public const string UnconfirmedType = "claim-unconfirmed";
 
@@ -399,6 +404,12 @@ public static partial class Runner
                         others++;
                 }
                 Refresh(config, pf, state, host, log);
+            }
+            catch (Exception error) when (Settle.Hold(error, log, new SettleOptions { What = "digest", Settling = host.Settling ?? SettleSource }))
+            {
+                // Just after a wake or logon (settle_minutes): the sign-in, the network or Edge not ready yet. The handler's
+                // "try again later", so mail-triage hands the email over again on its next pass rather than raising it.
+                return (TryAgain, "People First wasn't ready just after waking: will try again");
             }
             catch (SignInNeededException)
             {

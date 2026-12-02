@@ -420,11 +420,11 @@ public class RunTests
 
 public class DigestTests
 {
-    private static string Email(string body) => new JsonObject { ["subject"] = "Today's notifications", ["body"] = body }.ToJsonString();
+    internal static string Email(string body) => new JsonObject { ["subject"] = "Today's notifications", ["body"] = body }.ToJsonString();
 
     private const string Like = "99999999-8888-7777-6666-555555555555";
 
-    private static string Body(bool like) =>
+    internal static string Body(bool like) =>
         "Today's notifications\n\n" + (like ? "2 unread notifications\n" : "1 unread notification\n") + "\n" +
         (like ? $"Sam Placeholder liked: \"Well done\" <https://eur01.safelinks.protection.outlook.com/?url=https%3A%2F%2Fexample.people-first.com%2Fnotifications%2F{Like}&data=x>\n" : "") +
         "Others\n" +

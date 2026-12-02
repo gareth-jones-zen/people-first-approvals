@@ -101,6 +101,12 @@ the rest, and the email goes only when both are done.
 - **Exit 0:** everything in it is dealt with (only claims, or the next handler said 0). **75:** People First couldn't
   be read, or the next handler said try again. **Anything else:** raise the email (a sign-in needed, no next handler for
   the rest, or the next handler's own answer).
+- **Just after a wake or logon (0.3.0)**, a failure that passes by itself (People First's sign-in not ready, the
+  network, Edge not ready, a file held open) is **75, try again**, not a raised email: the log says `settle: held,
+  not notified: ...`, and mail-triage hands the email over again on its next pass. The window is **`settle_minutes`**
+  (top level, usually in the base file; a whole number from 0 to 60, **default 5**, 0 turns it off). After it, a
+  sign-in needed raises the email as before. People First's sign-in gets 45 seconds inside the window instead of 3
+  minutes.
 
 ## Documents, state and the log
 
@@ -114,6 +120,7 @@ the rest, and the email goes only when both are done.
 
 ```toml
 base = "base-config.toml"            # optional: settings shared with other tools
+settle_minutes = 5                   # the digest's "try again" window after a wake or logon (0.3.0; 0 to 60, 0 off; usually from the base)
 log_file = "%LOCALAPPDATA%/people-first-approvals/people-first-approvals.log"
 state_file = "%LOCALAPPDATA%/people-first-approvals/state.json"
 documents = "%LOCALAPPDATA%/people-first-approvals/documents"
