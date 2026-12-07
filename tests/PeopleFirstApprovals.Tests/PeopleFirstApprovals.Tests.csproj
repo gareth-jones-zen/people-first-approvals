@@ -12,4 +12,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\PeopleFirstApprovals\PeopleFirstApprovals.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The tools' shared test temp space (background-tools-lib README: "Test temp space"). -->
+    <Compile Include="$(BackgroundToolsLib)tests\Shared\TestTemp.cs" Link="TestTemp.cs" />
+  </ItemGroup>
 </Project>

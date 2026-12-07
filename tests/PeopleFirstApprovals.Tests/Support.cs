@@ -125,7 +125,7 @@ internal static class Fixture
 /// <summary>A settings file in a temp folder, and a host that records what it ran.</summary>
 internal sealed class Sandbox : IDisposable
 {
-    public string Dir { get; } = Directory.CreateTempSubdirectory("pfa-test-").FullName;
+    public string Dir { get; } = TestTemp.NewFolder("pfa");
     public string Settings => Path.Combine(Dir, "config.toml");
     public StringWriter Out { get; } = new();
     public StringWriter Err { get; } = new();
@@ -206,14 +206,5 @@ internal sealed class Sandbox : IDisposable
 
     public JsonObject State() => JsonNode.Parse(File.ReadAllText(Path.Combine(Dir, "state.json")))!.AsObject();
 
-    public void Dispose()
-    {
-        try
-        {
-            Directory.Delete(Dir, recursive: true);
-        }
-        catch (IOException)
-        {
-        }
-    }
+    public void Dispose() => TestTemp.Delete(Dir);
 }
