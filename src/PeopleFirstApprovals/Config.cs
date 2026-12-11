@@ -32,6 +32,7 @@ public sealed class Config
         "# people-first-approvals settings. See the README.\n" +
         "# base = \"base-config.toml\"        # settings shared with other tools\n" +
         "# login_hint = \"you@example.com\"   # the People First account (or [people_first] account)\n" +
+        "# pause_file = \"%EA_LOCAL%/pause.json\"   # usually from the base: approve and reject --yes ask it first\n" +
         "\n" +
         "keep_days = 30                     # a claim's documents are deleted once it's decided, or after this\n" +
         "# documents = \"%LOCALAPPDATA%/people-first-approvals/documents\"\n" +
@@ -54,7 +55,7 @@ public sealed class Config
     public static readonly string[] KnownKeys =
     [
         "login_hint", "log_file", "state_file", "documents", "keep_days", "people_first", "document_reader", "digest", "review",
-        "long_service", "claim_type", WinBackground.Settling.SettingName,
+        "long_service", "claim_type", WinBackground.Settling.SettingName, WinBackground.Pause.SettingName,
     ];
 
     /// <summary>Used when the settings name no [[claim_type]]: first match wins.</summary>
@@ -81,6 +82,10 @@ public sealed class Config
     public string DigestFolder { get; init; } = "";
     public int DigestTimeoutSeconds { get; init; } = 120;
     public ReviewSettings? Review { get; init; }
+
+    /// <summary>pause_file (0.4.0, usually from the base): the pause `right-hand pause` writes, which approve and reject
+    /// ask before they write to People First. Null: never paused.</summary>
+    public string? PauseFile { get; init; }
     public IReadOnlyList<LongServiceBand> LongService { get; init; } = [];
     public IReadOnlyList<ClaimType> ClaimTypes { get; init; } = DefaultClaimTypes;
 
@@ -266,6 +271,7 @@ public sealed class Config
             DigestFolder = Text(digest, "cwd", "digest.cwd") is { } dc ? PathSetting(dc) : folder,
             DigestTimeoutSeconds = Whole(digest, "timeout_seconds", "digest.timeout_seconds", 120, 5, 3600),
             Review = review,
+            PauseFile = Text(raw, WinBackground.Pause.SettingName, WinBackground.Pause.SettingName) is { Length: > 0 } pause ? PathSetting(pause) : null,
             LongService = bands.OrderBy(b => b.Years).ToList(),
             ClaimTypes = types.Count > 0 ? types : DefaultClaimTypes,
         };

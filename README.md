@@ -18,7 +18,11 @@ people-first-approvals digest                     People First's daily email as 
 people-first-approvals tidy                       delete documents older than keep_days
 people-first-approvals sign-in                    sign in to People First in a window
 people-first-approvals config                     create the settings file (if missing) and say where it is
+people-first-approvals capabilities               what this version honours (pause), one a line
 ```
+
+**Exit codes:** 0 done (or shown); 1 failed (or, for `digest`, raise the email); 2 settings, arguments or sign-in, or
+an approval or rejection held by a pause (nothing sent); 75 (`digest`) try again later.
 
 Install: unzip `people-first-approvals-<version>-win-x64.zip` from
 [Releases](https://github.com/gareth-jones-zen/people-first-approvals/releases) to a folder that will stay put, such as
@@ -90,6 +94,24 @@ is never sent again:** "sending" is recorded before the POST; a timeout or a 5xx
 read as decided it's recorded as sent but not confirmed (a `claim-unconfirmed` item), and a second `approve` refuses. A
 refusal (4xx) or a request that never left records nothing, so it can be tried again.
 
+## Pause
+
+An approval or a rejection is a write in your name, so **right before the POST, `approve` and `reject --yes` ask
+background-tools-lib's write door** (`pause_file`, the file `right-hand pause` writes). Both are only ever run by hand:
+
+- **Not paused, or another tool paused:** it goes, as above.
+- **A soft pause** (`right-hand pause`): it goes, with a line saying so ("Paused (all) since ...: this goes because you
+  ran it by hand.").
+- **A hard pause** (`right-hand pause --hard`), for everything or for `people-first-approvals` alone: **refused, exit 2,
+  nothing sent** ("... `right-hand resume` first."). Nothing is recorded as sending, so once resumed it can simply be
+  run again. As you're at the console, nothing is raised for review.
+- **A pause file that's there but won't read:** refused the same way (fail closed), until `right-hand resume` rewrites it.
+
+Without `--yes`, the preview adds the pause's line when one is in force. `check`, `show`, `digest` and `tidy` read People
+First and write only local files and review items, so they're never held. The outbound guard isn't run: People First
+takes no text with an approval (`--reason` is never sent). `people-first-approvals capabilities` prints `pause`, for
+`right-hand pause status`.
+
 ## The digest: `digest`
 
 People First's daily "Today's notifications" email, as a mail-triage handler's input on standard input. The
@@ -121,6 +143,7 @@ the rest, and the email goes only when both are done.
 ```toml
 base = "base-config.toml"            # optional: settings shared with other tools
 settle_minutes = 5                   # the digest's "try again" window after a wake or logon (0.3.0; 0 to 60, 0 off; usually from the base)
+pause_file = "%EA_LOCAL%/pause.json" # optional, usually from the base: approve and reject --yes ask it first (above); none: never paused
 log_file = "%LOCALAPPDATA%/people-first-approvals/people-first-approvals.log"
 state_file = "%LOCALAPPDATA%/people-first-approvals/state.json"
 documents = "%LOCALAPPDATA%/people-first-approvals/documents"

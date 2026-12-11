@@ -184,7 +184,20 @@ public static partial class Runner
     /// would be sent, and writes nothing, here or in People First. Otherwise "sending" is recorded before the POST, so
     /// a run that dies mid-write never sends it again; then it's read back. People First's web app approves by POSTing
     /// the claim itself to its approve (or reject) link, as this does.</summary>
-    public static int Decide(Config config, IPeopleFirst pf, string id, bool approve, string? reason, bool preview, CliHost host, JsonObject state, Action<string> log)
+    /// <summary>The write door (0.4.0): the pause only, as People First takes no text with an approval. Approve and
+    /// reject are only ever run by hand, so a soft pause lets them through with a line saying so, and a hard or
+    /// unreadable pause refuses them (exit 2, nothing sent).</summary>
+    public static BackgroundTools.WriteDoor.WriteDoor Door(Config config, CliHost host, Action<string> log) =>
+        BackgroundTools.WriteDoor.WriteDoor.Open(new BackgroundTools.WriteDoor.DoorOptions
+        {
+            Tool = Cli.Prog,
+            PauseFile = config.PauseFile,
+            Log = log,
+            Clock = () => new DateTimeOffset(host.Now()),
+        });
+
+    public static int Decide(Config config, IPeopleFirst pf, string id, bool approve, string? reason, bool preview, CliHost host, JsonObject state, Action<string> log,
+        BackgroundTools.WriteDoor.WriteDoor? door = null)
     {
         var verb = approve ? "approve" : "reject";
         var (knownClaim, entry) = State.Find(state, id);
@@ -234,7 +247,16 @@ public static partial class Runner
         if (preview)
         {
             Preview(config, pf, claim, approve, reason, url, etag, host, state, log);
+            if (door is not null && door.ReadPause().For(door.Tool, new DateTimeOffset(host.Now())).Note(Actor.Hand, new DateTimeOffset(host.Now())) is { } note)
+                host.Out.WriteLine(note);
             return 0;
+        }
+        // The write door, right before the write: a hard or unreadable pause refuses it (exit 2, nothing sent).
+        if (door?.Check(Actor.Hand, what: approve ? "approval" : "rejection") is { } pass)
+        {
+            if (!pass.Go)
+                return pass.Refuse(host.Err);
+            pass.Say(host.Out);
         }
         var stateEntry = State.Claims(state)[claim.ClaimId] as JsonObject ?? new JsonObject();
         stateEntry["notification"] = claim.NotificationId;

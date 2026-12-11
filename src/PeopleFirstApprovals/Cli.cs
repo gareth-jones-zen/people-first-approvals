@@ -25,12 +25,12 @@ public sealed class CliHost
 /// <summary>people-first-approvals: checks what People First asks you to approve (claims), raises each with a
 /// recommendation, and approves or rejects one on your say-so: approve and reject show what they would do, and do it
 /// only with --yes. Exit codes: 0 done (or shown); 1 failed (or, for digest, raise the email); 2 settings, arguments or
-/// sign-in; 75 (digest) try again later.</summary>
+/// sign-in, or an approval or rejection held by a pause (nothing sent); 75 (digest) try again later.</summary>
 public static class Cli
 {
     public const string Prog = "people-first-approvals";
 
-    private const string Usage = "usage: people-first-approvals [-h] [--version] [--config CONFIG] {check,show,approve,reject,digest,tidy,sign-in,config} ...";
+    private const string Usage = "usage: people-first-approvals [-h] [--version] [--config CONFIG] {check,show,approve,reject,digest,tidy,sign-in,config,capabilities} ...";
 
     // Explicit "\n" throughout (a raw literal would take the .cs file's line endings).
     public const string Help =
@@ -50,7 +50,9 @@ public static class Cli
         "                                                      mail-triage handler): its claims checked, the rest passed on\n" +
         "    people-first-approvals tidy                       delete documents older than keep_days\n" +
         "    people-first-approvals sign-in                    sign in to People First in a window\n" +
-        "    people-first-approvals config                     create the settings file (if missing) and say where it is\n\n" +
+        "    people-first-approvals config                     create the settings file (if missing) and say where it is\n" +
+        "    people-first-approvals capabilities               what this version honours (pause), one a line\n\n" +
+        "A pause (right-hand pause) lets approve and reject --yes through when soft, and refuses them when hard (exit 2).\n\n" +
         "options:\n" +
         "  -h, --help       show this help message and exit\n" +
         "  --version        show program's version number and exit\n" +
@@ -58,7 +60,7 @@ public static class Cli
         "  --yes            approve, reject: do it (without it they show what they would do and change nothing)\n" +
         "  --dry-run        check: change nothing; approve, reject: the same as leaving out --yes\n";
 
-    private static readonly string[] CommandNames = ["check", "show", "approve", "reject", "digest", "tidy", "sign-in", "config"];
+    private static readonly string[] CommandNames = ["check", "show", "approve", "reject", "digest", "tidy", "sign-in", "config", "capabilities"];
 
     public static string Version =>
         typeof(Cli).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0";
@@ -95,6 +97,13 @@ public static class Cli
 
         try
         {
+            if (options.Command == "capabilities")
+            {
+                // What right-hand's `pause status` reads to tell which tools honour the pause (0.4.0). Not
+                // outbound-guard: People First takes no text with an approval.
+                host.Out.WriteLine(WinBackground.Pause.Capability);
+                return 0;
+            }
             if (options.Command == "config")
             {
                 host.Out.WriteLine(PeopleFirstApprovals.Config.CreateDefault(options.Config ?? host.Env(PeopleFirstApprovals.Config.EnvConfig), host.Env));
@@ -134,7 +143,8 @@ public static class Cli
                     var state = State.Load(config);
                     using var pf = host.OpenPeopleFirst(config, log);
                     // Only --yes acts; without it (or with --dry-run, kept as another name for the preview) it's shown.
-                    return Runner.Decide(config, pf, options.Args[0], options.Command == "approve", options.Reason, preview: !options.Yes, host, state, log);
+                    return Runner.Decide(config, pf, options.Args[0], options.Command == "approve", options.Reason, preview: !options.Yes, host, state, log,
+                        Runner.Door(config, host, log));
                 }
             }
         }
